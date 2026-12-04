@@ -12,6 +12,7 @@ export const privateUserSelect = {
   email: true,
   phone_number: true,
   city: true,
+  role: true,
   created_at: true,
   updated_at: true,
 } satisfies Prisma.usersSelect;
