@@ -4,6 +4,7 @@ import prisma from "../prisma";
 import { authConfig } from "../config/auth.config";
 import { getDeviceInfo } from "../utils/deviceLabel";
 import { isUuid } from "../utils/isUuid";
+import { user_role } from "@prisma/client";
 
 export interface SessionTokens {
   accessToken: string;
@@ -20,6 +21,7 @@ export interface AuthenticatedSession {
   userId: string;
   sessionId: string;
   userVersion: number;
+  role: user_role;
 }
 
 type RotateResult =
@@ -236,7 +238,7 @@ export class SessionService {
         user_id: true,
         expires_at: true,
         last_used_at: true,
-        users: { select: { updated_at: true } },
+        users: { select: { updated_at: true, role: true } },
       },
     });
 
@@ -263,6 +265,7 @@ export class SessionService {
       userId: session.user_id,
       sessionId: payload.sessionId,
       userVersion: session.users.updated_at.getTime(),
+      role: session.users.role,
     };
   }
 

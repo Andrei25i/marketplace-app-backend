@@ -12,7 +12,8 @@
     "format:check": "prettier --check .",
     "test": "echo \"No tests yet\" && exit 0",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "admin:promote": "tsx src/scripts/promoteAdmin.ts"
   },
   "engines": {
     "node": ">=24"

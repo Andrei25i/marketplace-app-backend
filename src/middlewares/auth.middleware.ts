@@ -19,7 +19,7 @@ export const authMiddleware = async (
       });
     }
 
-    req.user = { id: auth.userId, sessionId: auth.sessionId };
+    req.user = { id: auth.userId, sessionId: auth.sessionId, role: auth.role };
     res.setHeader("X-User-Version", String(auth.userVersion));
     next();
   } catch (error) {
