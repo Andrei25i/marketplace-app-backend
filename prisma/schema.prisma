@@ -9,21 +9,25 @@ datasource db {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model ads {
-  id           String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  title        String      @db.VarChar(255)
-  description  String
-  price        Decimal     @db.Decimal(10, 2)
-  phone_number String      @db.VarChar(20)
-  created_at   DateTime?   @default(now()) @db.Timestamptz(6)
-  user_id      String      @db.Uuid
-  category_id  Int?
-  city         String      @db.VarChar(255)
-  currency     String?     @default("RON") @db.VarChar(3)
-  images       Json?       @default("[]")
-  categories   categories? @relation(fields: [category_id], references: [id], onUpdate: NoAction, map: "fk_category")
-  users        users       @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_user")
-  favorites    favorites[]
-  messages     messages[]
+  id             String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  title          String      @db.VarChar(255)
+  description    String
+  price          Decimal     @db.Decimal(10, 2)
+  phone_number   String      @db.VarChar(20)
+  created_at     DateTime?   @default(now()) @db.Timestamptz(6)
+  user_id        String      @db.Uuid
+  category_id    Int?
+  city           String      @db.VarChar(255)
+  currency       String?     @default("RON") @db.VarChar(3)
+  images         Json?       @default("[]")
+  hidden_at      DateTime?   @db.Timestamptz(6)
+  hidden_by      String?     @db.Uuid
+  hidden_reason  String?     @db.VarChar(500)
+  categories     categories? @relation(fields: [category_id], references: [id], onUpdate: NoAction, map: "fk_category")
+  users          users       @relation("AdOwner", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_user")
+  hidden_by_user users?      @relation("AdsHiddenBy", fields: [hidden_by], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_ad_hidden_by")
+  favorites      favorites[]
+  messages       messages[]
 }
 
 model categories {
@@ -42,6 +46,11 @@ model favorites {
   @@id([user_id, ad_id])
 }
 
+enum user_role {
+  user
+  admin
+}
+
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model users {
   id                        String                      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
@@ -54,7 +63,14 @@ model users {
   created_at                DateTime?                   @default(now()) @db.Timestamptz(6)
   updated_at                DateTime                    @default(now()) @updatedAt @db.Timestamptz(6)
   password_changed_at       DateTime?                   @db.Timestamptz(6)
-  ads                       ads[]
+  role                      user_role                   @default(user)
+  disabled_at               DateTime?                   @db.Timestamptz(6)
+  disabled_by               String?                     @db.Uuid
+  disabled_reason           String?                     @db.VarChar(500)
+  disabled_by_user          users?                      @relation("UsersDisabledBy", fields: [disabled_by], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_user_disabled_by")
+  users_disabled            users[]                     @relation("UsersDisabledBy")
+  ads                       ads[]                       @relation("AdOwner")
+  ads_hidden                ads[]                       @relation("AdsHiddenBy")
   favorites                 favorites[]
   sessions                  sessions[]
   conversations_low         conversations[]             @relation("ConversationUserLow")
