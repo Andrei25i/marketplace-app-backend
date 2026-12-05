@@ -1,6 +1,9 @@
 import { Router } from "express";
 import { AdsController } from "../controllers/ads.controller";
-import { authMiddleware } from "../middlewares/auth.middleware";
+import {
+  authMiddleware,
+  optionalAuthMiddleware,
+} from "../middlewares/auth.middleware";
 import { upload } from "../middlewares/upload.middleware";
 import { validate } from "../middlewares/validate.middleware";
 import {
@@ -14,8 +17,18 @@ import {
 const router = Router();
 const adsController = new AdsController();
 
-router.get("/", validate({ query: getAdsQuery }), adsController.getAll);
-router.get("/:id", validate({ params: adIdParams }), adsController.getById);
+router.get(
+  "/",
+  optionalAuthMiddleware,
+  validate({ query: getAdsQuery }),
+  adsController.getAll,
+);
+router.get(
+  "/:id",
+  optionalAuthMiddleware,
+  validate({ params: adIdParams }),
+  adsController.getById,
+);
 router.post(
   "/",
   authMiddleware,
@@ -45,6 +58,18 @@ router.put(
   authMiddleware,
   validate({ params: adIdParams, body: adBody }),
   adsController.update,
+);
+router.patch(
+  "/:id/deactivate",
+  authMiddleware,
+  validate({ params: adIdParams }),
+  adsController.deactivate,
+);
+router.patch(
+  "/:id/activate",
+  authMiddleware,
+  validate({ params: adIdParams }),
+  adsController.activate,
 );
 
 export default router;
