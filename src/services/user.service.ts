@@ -38,6 +38,7 @@ export class UserService {
         id: true,
         first_name: true,
         last_name: true,
+        role: true,
         created_at: true,
         rating_stats: { select: ratingStatsSelect },
       },
