@@ -2,11 +2,12 @@ import { Request, Response } from "express";
 import { AdsService } from "../services/ads.service";
 import { MediaService, UploadedMedia } from "../services/media.service";
 import { adImagePublicId, isOwnedBy, userTag } from "../utils/mediaPaths";
-import { getValidated } from "../middlewares/validate.middleware";
+import { fieldError, getValidated } from "../middlewares/validate.middleware";
 import type {
   AdIdParams,
   AdImage,
   AdInput,
+  DeleteAdInput,
   DeleteImagesInput,
   GetAdsFilters,
 } from "../types/ads.type";
@@ -81,9 +82,10 @@ export class AdsController {
     }
 
     const { id } = getValidated<AdIdParams>(req, "params");
+    const removal = getValidated<DeleteAdInput>(req, "body");
 
     try {
-      await this.adsService.deleteAd(id, actor);
+      await this.adsService.deleteAd(id, actor, removal);
       return res
         .status(200)
         .json({ message: "Anunțul a fost șters cu succes." });
@@ -97,6 +99,12 @@ export class AdsController {
           error:
             "Acțiune interzisă. Nu aveți permisiunea să ștergeți acest anunț.",
         });
+      }
+
+      if (error instanceof Error && error.message === "REASON_REQUIRED") {
+        return res
+          .status(400)
+          .json(fieldError("reason", "Alege motivul ștergerii anunțului."));
       }
 
       console.error("Eroare la ștergerea anunțului:", error);

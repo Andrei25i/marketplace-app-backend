@@ -3,6 +3,7 @@ import type {
   AdIdParams,
   AdImage,
   AdInput,
+  DeleteAdInput,
   DeleteImagesInput,
   GetAdsFilters,
 } from "../types/ads.type";
@@ -19,6 +20,10 @@ import {
   searchTextSchema,
   uuid,
 } from "./common.schema";
+import {
+  AD_REMOVAL_NOTE_MAX,
+  AD_REMOVAL_REASON_KEYS,
+} from "../config/moderation.config";
 
 export const MAX_AD_IMAGES = 10;
 
@@ -116,3 +121,21 @@ export const deleteImagesBody = z.object({
     )
     .max(100, { error: "Poți șterge maxim 100 de imagini odată." }),
 }) satisfies z.ZodType<DeleteImagesInput>;
+
+export const deleteAdBody = z
+  .object({
+    reason: z
+      .enum(AD_REMOVAL_REASON_KEYS, { error: "Motivul ales este invalid." })
+      .optional(),
+    note: z
+      .string({ error: "Comentariul este invalid." })
+      .trim()
+      .max(AD_REMOVAL_NOTE_MAX, {
+        error: `Comentariul poate avea maxim ${AD_REMOVAL_NOTE_MAX} de caractere.`,
+      })
+      .optional(),
+  })
+  .refine((body) => body.reason !== "other" || !!body.note, {
+    path: ["note"],
+    error: "Descrie motivul ștergerii.",
+  }) satisfies z.ZodType<DeleteAdInput>;

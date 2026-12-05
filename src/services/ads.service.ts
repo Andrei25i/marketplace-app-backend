@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import {
   AdImage,
   CreateAdDTO,
+  DeleteAdInput,
   GetAdsFilters,
   UpdateAdDTO,
 } from "../types/ads.type";
@@ -11,6 +12,8 @@ import { MediaService } from "./media.service";
 import { ratingStatsSelect, toRatingSummary } from "./reviews.mappers";
 import { AuthUser } from "../types/express";
 import { can } from "../config/permissions";
+import { EmailService } from "./email.service";
+import { AD_REMOVAL_REASONS } from "../config/moderation.config";
 
 const getPublicIds = (images: unknown): string[] =>
   Array.isArray(images)
@@ -21,6 +24,7 @@ const getPublicIds = (images: unknown): string[] =>
 
 export class AdsService {
   private mediaService = new MediaService();
+  private emailService = new EmailService();
 
   async getAllAds(filters: GetAdsFilters) {
     const { search, category, minPrice, maxPrice, sort, city, userId } =
@@ -140,10 +144,16 @@ export class AdsService {
   async deleteAd(
     adId: string,
     actor: Pick<AuthUser, "id" | "role">,
+    removal: DeleteAdInput = {},
   ): Promise<void> {
     const ad = await prisma.ads.findUnique({
       where: { id: adId },
-      select: { user_id: true, images: true },
+      select: {
+        user_id: true,
+        title: true,
+        images: true,
+        users: { select: { first_name: true, email: true } },
+      },
     });
 
     if (!ad) {
@@ -156,10 +166,24 @@ export class AdsService {
       throw new Error("FORBIDDEN");
     }
 
+    const { reason, note } = removal;
+
+    if (!isOwner && !reason) {
+      throw new Error("REASON_REQUIRED");
+    }
+
     await prisma.ads.delete({ where: { id: adId } });
 
     const publicIds = getPublicIds(ad.images);
     await this.mediaService.deleteByPublicIds(publicIds);
+
+    if (!isOwner && reason) {
+      void this.emailService.sendAdRemovedEmail(ad.users, {
+        adTitle: ad.title,
+        reasonLabel: AD_REMOVAL_REASONS[reason],
+        note,
+      });
+    }
   }
 
   async updateAd(adId: string, loggedUserId: string, data: UpdateAdDTO) {
