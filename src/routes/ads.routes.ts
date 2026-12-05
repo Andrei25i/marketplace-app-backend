@@ -6,6 +6,7 @@ import { validate } from "../middlewares/validate.middleware";
 import {
   adBody,
   adIdParams,
+  deleteAdBody,
   deleteImagesBody,
   getAdsQuery,
 } from "../schemas/ads.schema";
@@ -36,7 +37,7 @@ router.delete(
 router.delete(
   "/:id",
   authMiddleware,
-  validate({ params: adIdParams }),
+  validate({ params: adIdParams, body: deleteAdBody }),
   adsController.delete,
 );
 router.put(

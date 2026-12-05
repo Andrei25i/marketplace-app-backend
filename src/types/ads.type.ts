@@ -1,3 +1,5 @@
+import { AdRemovalReason } from "../config/moderation.config";
+
 export type AdSortOption =
   | "price_asc"
   | "price_desc"
@@ -43,4 +45,9 @@ export interface AdIdParams {
 
 export interface DeleteImagesInput {
   publicIds: string[];
+}
+
+export interface DeleteAdInput {
+  reason?: AdRemovalReason | undefined;
+  note?: string | undefined;
 }
