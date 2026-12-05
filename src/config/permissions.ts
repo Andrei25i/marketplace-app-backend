@@ -4,7 +4,6 @@ import type { AuthUser } from "../types/express";
 export const PERMISSIONS = [
   "admins:create",
   "ads:delete_any",
-  "ads:hide",
   "users:disable",
 ] as const;
 
