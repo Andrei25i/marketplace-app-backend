@@ -25,7 +25,7 @@ export class AdsController {
     const filters = getValidated<GetAdsFilters>(req, "query");
 
     try {
-      const ads = await this.adsService.getAllAds(filters);
+      const ads = await this.adsService.getAllAds(filters, req.user?.id);
       return res.status(200).json(ads);
     } catch (error) {
       console.error("Eroare la preluarea anunțurilor:", error);
@@ -39,7 +39,7 @@ export class AdsController {
     const { id } = getValidated<AdIdParams>(req, "params");
 
     try {
-      const ad = await this.adsService.getAdById(id);
+      const ad = await this.adsService.getAdById(id, req.user?.id);
 
       if (!ad) {
         return res.status(404).json({ error: "Anunțul nu a fost găsit." });
@@ -209,4 +209,40 @@ export class AdsController {
     await this.mediaService.deleteByPublicIds(publicIds);
     return res.status(204).send();
   };
+
+  private setActive =
+    (active: boolean) => async (req: Request, res: Response) => {
+      const loggedUserId = req.user?.id;
+      if (!loggedUserId) {
+        return res.status(401).json({ error: "Neautorizat." });
+      }
+
+      const { id } = getValidated<AdIdParams>(req, "params");
+
+      try {
+        const result = await this.adsService.setActive(
+          id,
+          loggedUserId,
+          active,
+        );
+        return res.status(200).json(result);
+      } catch (error) {
+        if (error instanceof Error && error.message === "NOT_FOUND") {
+          return res.status(404).json({ error: "Anunțul nu a fost găsit." });
+        }
+
+        if (error instanceof Error && error.message === "FORBIDDEN") {
+          return res.status(403).json({
+            error:
+              "Acțiune interzisă. Nu aveți permisiunea să modificați acest anunț.",
+          });
+        }
+
+        console.error("Eroare la schimbarea stării anunțului:", error);
+        return res.status(500).json({ error: "Eroare internă a serverului." });
+      }
+    };
+
+  deactivate = this.setActive(false);
+  activate = this.setActive(true);
 }

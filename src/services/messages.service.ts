@@ -114,8 +114,8 @@ export class MessagesService {
         `;
 
         if (input.adId) {
-          const ad = await tx.ads.findUnique({
-            where: { id: input.adId },
+          const ad = await tx.ads.findFirst({
+            where: { id: input.adId, deactivated_at: null },
             select: { id: true },
           });
           if (!ad) throw new Error("AD_NOT_FOUND");

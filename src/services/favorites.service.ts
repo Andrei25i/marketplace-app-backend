@@ -11,7 +11,7 @@ export class FavoritesService {
       user_id: userId,
     };
 
-    const adsWhere: Prisma.adsWhereInput = {};
+    const adsWhere: Prisma.adsWhereInput = { deactivated_at: null };
 
     if (category !== undefined) {
       adsWhere.category_id = category;
@@ -23,9 +23,7 @@ export class FavoritesService {
       if (maxPrice !== undefined) adsWhere.price.lte = maxPrice;
     }
 
-    if (Object.keys(adsWhere).length > 0) {
-      whereClause.ads = adsWhere;
-    }
+    whereClause.ads = adsWhere;
 
     let orderByClause: Prisma.favoritesOrderByWithRelationInput = {
       created_at: "desc",
@@ -92,8 +90,8 @@ export class FavoritesService {
   }
 
   async addFavorite(adId: string, userId: string) {
-    const ad = await prisma.ads.findUnique({
-      where: { id: adId },
+    const ad = await prisma.ads.findFirst({
+      where: { id: adId, deactivated_at: null },
       select: { id: true },
     });
 

@@ -26,11 +26,16 @@ export class AdsService {
   private mediaService = new MediaService();
   private emailService = new EmailService();
 
-  async getAllAds(filters: GetAdsFilters) {
+  async getAllAds(filters: GetAdsFilters, viewerId?: string) {
     const { search, category, minPrice, maxPrice, sort, city, userId } =
       filters;
 
     const whereClause: Prisma.adsWhereInput = {};
+
+    const isOwnList = Boolean(viewerId) && userId === viewerId;
+    if (!isOwnList) {
+      whereClause.deactivated_at = null;
+    }
 
     if (category !== undefined) {
       whereClause.category_id = category;
@@ -89,7 +94,7 @@ export class AdsService {
     );
   }
 
-  async getAdById(id: string) {
+  async getAdById(id: string, viewerId?: string) {
     const ad = await prisma.ads.findUnique({
       where: { id },
       include: {
@@ -112,6 +117,7 @@ export class AdsService {
     });
 
     if (!ad) return null;
+    if (ad.deactivated_at && ad.user_id !== viewerId) return null;
 
     const { users, categories, category_id, user_id, ...adData } = ad;
     const { rating_stats, ...seller } = users;
@@ -219,5 +225,31 @@ export class AdsService {
     await this.mediaService.deleteByPublicIds(removeIds);
 
     return updatedAd;
+  }
+
+  async setActive(adId: string, ownerId: string, active: boolean) {
+    const ad = await prisma.ads.findUnique({
+      where: { id: adId },
+      select: { user_id: true, deactivated_at: true },
+    });
+
+    if (!ad) {
+      throw new Error("NOT_FOUND");
+    }
+
+    if (ad.user_id !== ownerId) {
+      throw new Error("FORBIDDEN");
+    }
+
+    const isActive = ad.deactivated_at === null;
+    if (isActive === active) {
+      return { id: adId, deactivated_at: ad.deactivated_at };
+    }
+
+    return prisma.ads.update({
+      where: { id: adId },
+      data: { deactivated_at: active ? null : new Date() },
+      select: { id: true, deactivated_at: true },
+    });
   }
 }
