@@ -9,6 +9,8 @@ import {
 import { matchesText } from "../utils/normalizeText";
 import { MediaService } from "./media.service";
 import { ratingStatsSelect, toRatingSummary } from "./reviews.mappers";
+import { AuthUser } from "../types/express";
+import { can } from "../config/permissions";
 
 const getPublicIds = (images: unknown): string[] =>
   Array.isArray(images)
@@ -135,7 +137,10 @@ export class AdsService {
     return newAd;
   }
 
-  async deleteAd(adId: string, loggedUserId: string): Promise<void> {
+  async deleteAd(
+    adId: string,
+    actor: Pick<AuthUser, "id" | "role">,
+  ): Promise<void> {
     const ad = await prisma.ads.findUnique({
       where: { id: adId },
       select: { user_id: true, images: true },
@@ -145,7 +150,9 @@ export class AdsService {
       throw new Error("NOT_FOUND");
     }
 
-    if (ad.user_id !== loggedUserId) {
+    const isOwner = ad.user_id === actor.id;
+
+    if (!isOwner && !can(actor, "ads:delete_any")) {
       throw new Error("FORBIDDEN");
     }
 

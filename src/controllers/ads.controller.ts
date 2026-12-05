@@ -75,15 +75,15 @@ export class AdsController {
   };
 
   delete = async (req: Request, res: Response) => {
-    const loggedUserId = req.user?.id;
-    if (!loggedUserId) {
+    const actor = req.user;
+    if (!actor) {
       return res.status(401).json({ error: "Neautorizat." });
     }
 
     const { id } = getValidated<AdIdParams>(req, "params");
 
     try {
-      await this.adsService.deleteAd(id, loggedUserId);
+      await this.adsService.deleteAd(id, actor);
       return res
         .status(200)
         .json({ message: "Anunțul a fost șters cu succes." });
