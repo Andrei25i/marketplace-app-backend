@@ -55,6 +55,7 @@ export class UserService {
       where: { id: userId },
       select: {
         password_hash: true,
+        role: true,
       },
     });
 
@@ -65,6 +66,11 @@ export class UserService {
     const isMatch = await bcryptjs.compare(passwordPlain, user.password_hash);
     if (!isMatch) {
       throw new Error("INVALID_PASSWORD");
+    }
+
+    if (user.role === "admin") {
+      const admins = await prisma.users.count({ where: { role: "admin" } });
+      if (admins <= 1) throw new Error("LAST_ADMIN");
     }
 
     const otherFiles = await prisma.message_attachments.findMany({

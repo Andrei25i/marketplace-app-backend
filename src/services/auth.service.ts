@@ -7,8 +7,14 @@ import { capitalizeName } from "../utils/capitalizeName";
 import { authConfig } from "../config/auth.config";
 import { privateUserSelect } from "./user.service";
 
-const hashPassword = async (plain: string) =>
+export const hashPassword = async (plain: string) =>
   bcryptjs.hash(plain, await bcryptjs.genSalt(10));
+
+export const signPasswordToken = (userId: string, ttlMs: number) =>
+  jwt.sign({ id: userId }, authConfig.resetSecret, {
+    expiresIn: Math.floor(ttlMs / 1000),
+    algorithm: "HS256",
+  });
 
 export class AuthService {
   private emailService = new EmailService();
@@ -99,10 +105,10 @@ export class AuthService {
       return null;
     }
 
-    const resetToken = jwt.sign({ id: user.id }, authConfig.resetSecret, {
-      expiresIn: "15m",
-      algorithm: "HS256",
-    });
+    const resetToken = signPasswordToken(
+      user.id,
+      authConfig.passwordResetTtlMs,
+    );
 
     this.emailService.sendPasswordResetEmail(
       { first_name: user.first_name, email: user.email },

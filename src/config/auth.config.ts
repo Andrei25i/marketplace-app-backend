@@ -26,6 +26,8 @@ export const authConfig = {
   refreshGraceMs: 60 * SECOND,
   maxSessionsPerUser: 10,
   lastUsedThrottleMs: 5 * MINUTE,
+  passwordResetTtlMs: 15 * MINUTE,
+  adminInviteTtlMs: DAY,
 
   cookieSecure: process.env.COOKIE_SECURE !== "false",
 };

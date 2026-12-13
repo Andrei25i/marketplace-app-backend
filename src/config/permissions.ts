@@ -2,7 +2,7 @@ import type { user_role } from "@prisma/client";
 import type { AuthUser } from "../types/express";
 
 export const PERMISSIONS = [
-  "admins:create",
+  "admins:manage",
   "ads:delete_any",
   "users:disable",
 ] as const;

@@ -1,0 +1,73 @@
+import { Request, Response } from "express";
+import { fieldError, getValidated } from "../middlewares/validate.middleware";
+import { AdminService } from "../services/admin.service";
+import type {
+  CreateAdminInput,
+  ListUsersQuery,
+  SetRoleInput,
+} from "../types/admin.type";
+import type { UserIdParams } from "../types/user.type";
+
+const ADMIN_ERRORS: Record<string, [number, object]> = {
+  EMAIL_EXISTS: [
+    409,
+    fieldError("email", "Există deja un cont cu această adresă de email."),
+  ],
+  SELF_ROLE: [400, { error: "Nu îți poți schimba propriul rol." }],
+  NOT_FOUND: [404, { error: "Utilizatorul nu a fost găsit." }],
+  FORBIDDEN: [403, { error: "Acțiune interzisă.", code: "FORBIDDEN" }],
+};
+
+const sendAdminError = (res: Response, error: unknown, context: string) => {
+  const mapped =
+    error instanceof Error ? ADMIN_ERRORS[error.message] : undefined;
+
+  if (mapped) {
+    const [status, body] = mapped;
+    return res.status(status).json(body);
+  }
+
+  console.error(`${context}:`, error);
+  return res.status(500).json({ error: "Eroare internă a serverului." });
+};
+
+export class AdminController {
+  private adminService = new AdminService();
+
+  listUsers = async (req: Request, res: Response) => {
+    const query = getValidated<ListUsersQuery>(req, "query");
+
+    try {
+      return res.status(200).json(await this.adminService.listUsers(query));
+    } catch (error) {
+      return sendAdminError(res, error, "Eroare la listarea utilizatorilor");
+    }
+  };
+
+  createAdmin = async (req: Request, res: Response) => {
+    const body = getValidated<CreateAdminInput>(req, "body");
+
+    try {
+      return res.status(201).json(await this.adminService.createAdmin(body));
+    } catch (error) {
+      return sendAdminError(res, error, "Eroare la crearea administratorului");
+    }
+  };
+
+  setRole = async (req: Request, res: Response) => {
+    const actorId = req.user?.id;
+    if (!actorId) {
+      return res.status(401).json({ error: "Neautorizat." });
+    }
+
+    const { id } = getValidated<UserIdParams>(req, "params");
+    const { role } = getValidated<SetRoleInput>(req, "body");
+
+    try {
+      const user = await this.adminService.setRole(actorId, id, role);
+      return res.status(200).json(user);
+    } catch (error) {
+      return sendAdminError(res, error, "Eroare la schimbarea rolului");
+    }
+  };
+}
