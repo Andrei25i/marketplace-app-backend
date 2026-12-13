@@ -95,6 +95,13 @@ export class UserController {
           );
       }
 
+      if (error instanceof Error && error.message === "LAST_ADMIN") {
+        return res.status(409).json({
+          error:
+            "Ești singurul administrator. Promovează pe altcineva înainte să îți ștergi contul.",
+        });
+      }
+
       console.error("Eroare la ștergerea contului:", error);
       return res.status(500).json({ error: "Eroare internă a serverului." });
     }

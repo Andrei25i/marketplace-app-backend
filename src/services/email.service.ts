@@ -181,4 +181,34 @@ export class EmailService {
       this.renderLayout("Anunț eliminat", user.first_name, content),
     );
   }
+
+  public async sendAdminInviteEmail(
+    user: EmailRecipient,
+    token: string,
+  ): Promise<void> {
+    const link = `${this.frontendUrl}/reset-password?token=${token}`;
+
+    const content = `
+      <p style="${PARAGRAPH_STYLE}">
+        Ai primit un cont de administrator pe reVinde. Alege-ți o parolă
+        folosind butonul de mai jos, apoi conectează-te cu această adresă
+        de email.
+      </p>
+      ${button(link, "Alege parola")}
+      <p style="margin: 0 0 24px; font-size: 14px; line-height: 1.6; color: #6c757d;">
+        Linkul expiră în <strong style="color: #495057;">24 de ore</strong>.
+        Dacă a expirat, folosește opțiunea „Am uitat parola” din pagina de
+        autentificare.
+      </p>
+      ${DIVIDER}
+      <p style="${NOTE_STYLE}">
+        Dacă nu te așteptai la acest email, îl poți ignora.
+      </p>`;
+
+    await this.send(
+      user.email,
+      "Contul tău de administrator reVinde",
+      this.renderLayout("Cont de administrator", user.first_name, content),
+    );
+  }
 }
