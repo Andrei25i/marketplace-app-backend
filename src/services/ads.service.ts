@@ -14,6 +14,7 @@ import { AuthUser } from "../types/express";
 import { can } from "../config/permissions";
 import { EmailService } from "./email.service";
 import { AD_REMOVAL_REASONS } from "../config/moderation.config";
+import { activeOwnerWhere, publicAdWhere } from "./ads.visibility";
 
 const getPublicIds = (images: unknown): string[] =>
   Array.isArray(images)
@@ -30,12 +31,11 @@ export class AdsService {
     const { search, category, minPrice, maxPrice, sort, city, userId } =
       filters;
 
-    const whereClause: Prisma.adsWhereInput = {};
-
     const isOwnList = Boolean(viewerId) && userId === viewerId;
-    if (!isOwnList) {
-      whereClause.deactivated_at = null;
-    }
+
+    const whereClause: Prisma.adsWhereInput = isOwnList
+      ? { ...activeOwnerWhere }
+      : { ...publicAdWhere };
 
     if (category !== undefined) {
       whereClause.category_id = category;
@@ -104,6 +104,7 @@ export class AdsService {
             first_name: true,
             last_name: true,
             email: true,
+            disabled_at: true,
             rating_stats: { select: ratingStatsSelect },
           },
         },
@@ -117,10 +118,11 @@ export class AdsService {
     });
 
     if (!ad) return null;
+    if (ad.users.disabled_at) return null;
     if (ad.deactivated_at && ad.user_id !== viewerId) return null;
 
     const { users, categories, category_id, user_id, ...adData } = ad;
-    const { rating_stats, ...seller } = users;
+    const { rating_stats, disabled_at, ...seller } = users;
 
     return {
       ...adData,

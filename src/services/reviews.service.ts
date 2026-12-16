@@ -29,7 +29,7 @@ export class ReviewsService {
     const [seller, rows] = await Promise.all([
       prisma.users.findUnique({
         where: { id: sellerId },
-        select: { id: true },
+        select: { id: true, disabled_at: true },
       }),
       prisma.reviews.findMany({
         where: reviewListWhere({ seller_id: sellerId }, query),
@@ -39,7 +39,7 @@ export class ReviewsService {
       }),
     ]);
 
-    if (!seller) throw new Error("SELLER_NOT_FOUND");
+    if (!seller || seller.disabled_at) throw new Error("SELLER_NOT_FOUND");
 
     return paginateReviews(rows, query.limit, toReviewDTO);
   }
@@ -76,9 +76,9 @@ export class ReviewsService {
 
     const seller = await prisma.users.findUnique({
       where: { id: input.sellerId },
-      select: { id: true },
+      select: { id: true, disabled_at: true },
     });
-    if (!seller) throw new Error("SELLER_NOT_FOUND");
+    if (!seller || seller.disabled_at) throw new Error("SELLER_NOT_FOUND");
 
     const now = new Date();
 

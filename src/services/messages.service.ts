@@ -11,6 +11,7 @@ import { isUniqueViolation } from "../utils/prismaErrors";
 import { messageSelect, toMessageDTO } from "./chat.mappers";
 import { ConversationsService } from "./conversations.service";
 import { MediaService } from "./media.service";
+import { publicAdWhere } from "./ads.visibility";
 
 export interface SendResult {
   message: MessageDTO;
@@ -103,7 +104,7 @@ export class MessagesService {
     try {
       return await prisma.$transaction(async (tx) => {
         const { otherUserId } =
-          await this.conversationsService.getParticipation(
+          await this.conversationsService.assertCanMessage(
             me,
             conversationId,
             tx,
@@ -115,7 +116,7 @@ export class MessagesService {
 
         if (input.adId) {
           const ad = await tx.ads.findFirst({
-            where: { id: input.adId, deactivated_at: null },
+            where: { id: input.adId, ...publicAdWhere },
             select: { id: true },
           });
           if (!ad) throw new Error("AD_NOT_FOUND");

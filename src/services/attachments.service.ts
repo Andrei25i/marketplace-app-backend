@@ -25,7 +25,7 @@ export class AttachmentsService {
     conversationId: string,
     files: Express.Multer.File[],
   ): Promise<MessageAttachmentDTO[]> {
-    await this.conversationsService.getParticipation(me, conversationId);
+    await this.conversationsService.assertCanMessage(me, conversationId);
 
     if (files.length === 0) throw new Error("NO_FILES");
     if (files.length > chatConfig.maxAttachmentsPerMessage) {
@@ -96,7 +96,7 @@ export class AttachmentsService {
     file: Express.Multer.File | undefined,
     clientDurationMs: number,
   ): Promise<MessageAttachmentDTO> {
-    await this.conversationsService.getParticipation(me, conversationId);
+    await this.conversationsService.assertCanMessage(me, conversationId);
 
     if (!file) throw new Error("NO_VOICE_FILE");
     if (!file.mimetype.startsWith("audio/")) {

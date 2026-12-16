@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { GetFavoritesFilters } from "../types/favorites.type";
 import prisma from "../prisma";
 import { matchesText } from "../utils/normalizeText";
+import { publicAdWhere } from "./ads.visibility";
 
 export class FavoritesService {
   async getFavoriteAds(userId: string, filters: GetFavoritesFilters) {
@@ -11,7 +12,7 @@ export class FavoritesService {
       user_id: userId,
     };
 
-    const adsWhere: Prisma.adsWhereInput = { deactivated_at: null };
+    const adsWhere: Prisma.adsWhereInput = { ...publicAdWhere };
 
     if (category !== undefined) {
       adsWhere.category_id = category;
@@ -91,7 +92,7 @@ export class FavoritesService {
 
   async addFavorite(adId: string, userId: string) {
     const ad = await prisma.ads.findFirst({
-      where: { id: adId, deactivated_at: null },
+      where: { id: adId, ...publicAdWhere },
       select: { id: true },
     });
 
