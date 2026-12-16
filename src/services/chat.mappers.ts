@@ -30,7 +30,9 @@ export const messageSelect = {
   deleted_at: true,
   delivered_at: true,
   read_at: true,
-  ads: { select: { id: true, title: true } },
+  ads: {
+    select: { id: true, title: true, users: { select: { disabled_at: true } } },
+  },
   attachments: { select: attachmentSelect, orderBy: { position: "asc" } },
 } satisfies Prisma.messagesSelect;
 
@@ -48,6 +50,10 @@ export const getMessageStatus = (
 
 export const toMessageDTO = (message: MessageRow): MessageDTO => {
   const isDeleted = message.deleted_at !== null;
+  const ad =
+    !isDeleted && message.ads && !message.ads.users.disabled_at
+      ? { id: message.ads.id, title: message.ads.title }
+      : null;
 
   return {
     id: message.id,
@@ -55,7 +61,7 @@ export const toMessageDTO = (message: MessageRow): MessageDTO => {
     sender_id: message.sender_id,
     content: isDeleted ? null : message.content,
     client_id: message.client_id,
-    ad: isDeleted ? null : message.ads,
+    ad,
     attachments: isDeleted ? [] : message.attachments,
     status: getMessageStatus(message),
     created_at: message.created_at.toISOString(),
@@ -70,6 +76,7 @@ export const chatUserSelect = {
   id: true,
   first_name: true,
   last_name: true,
+  disabled_at: true,
   presence: { select: { last_seen_at: true } },
 } satisfies Prisma.usersSelect;
 
@@ -83,6 +90,7 @@ export const toChatUserDTO = (user: ChatUserRow): ChatUserDTO => ({
   last_name: user.last_name,
   is_online: presenceStore.isOnline(user.id),
   last_seen_at: toIso(user.presence?.last_seen_at),
+  is_disabled: user.disabled_at !== null,
 });
 
 export const conversationSelect = {

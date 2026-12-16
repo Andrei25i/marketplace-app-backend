@@ -25,6 +25,11 @@ const clientInfo = (req: Request) => ({
   ip: getClientIp(req),
 });
 
+const ACCOUNT_DISABLED_BODY = {
+  error: "Contul tău a fost dezactivat. Verifică emailul pentru detalii.",
+  code: "ACCOUNT_DISABLED",
+};
+
 export class AuthController {
   private authService = new AuthService();
   private userService = new UserService();
@@ -69,6 +74,10 @@ export class AuthController {
 
       return res.status(200).json({ user });
     } catch (error) {
+      if (error instanceof Error && error.message === "ACCOUNT_DISABLED") {
+        return res.status(403).json(ACCOUNT_DISABLED_BODY);
+      }
+
       if (error instanceof Error && error.message === "INVALID_CREDENTIALS") {
         return res.status(401).json({ error: "Email sau parolă incorectă." });
       }
@@ -254,6 +263,10 @@ export class AuthController {
         .status(200)
         .json({ message: "Parola a fost resetată cu succes." });
     } catch (error) {
+      if (error instanceof Error && error.message === "ACCOUNT_DISABLED") {
+        return res.status(403).json(ACCOUNT_DISABLED_BODY);
+      }
+
       if (error instanceof Error && error.message === "USER_NOT_FOUND") {
         return res.status(404).json({ error: "Utilizatorul nu a fost găsit." });
       }

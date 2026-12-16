@@ -7,6 +7,7 @@ import { conversationSelect, toConversationSummary } from "./chat.mappers";
 export interface Participation {
   clearedAt: Date | null;
   otherUserId: string;
+  otherUserDisabled: boolean;
 }
 
 const participantKey = (conversationId: string, userId: string) => ({
@@ -23,18 +24,38 @@ export class ConversationsService {
       where: participantKey(conversationId, me),
       select: {
         cleared_at: true,
-        conversations: { select: { user_low_id: true, user_high_id: true } },
+        conversations: {
+          select: {
+            user_low_id: true,
+            user_high_id: true,
+            user_low: { select: { disabled_at: true } },
+            user_high: { select: { disabled_at: true } },
+          },
+        },
       },
     });
 
     if (!participant) throw new Error("CONVERSATION_NOT_FOUND");
 
-    const { user_low_id, user_high_id } = participant.conversations;
+    const { user_low_id, user_high_id, user_low, user_high } =
+      participant.conversations;
+    const isLow = user_low_id === me;
 
     return {
       clearedAt: participant.cleared_at,
-      otherUserId: user_low_id === me ? user_high_id : user_low_id,
+      otherUserId: isLow ? user_high_id : user_low_id,
+      otherUserDisabled: (isLow ? user_high : user_low).disabled_at !== null,
     };
+  }
+
+  async assertCanMessage(
+    me: string,
+    conversationId: string,
+    db: Prisma.TransactionClient = prisma,
+  ): Promise<Participation> {
+    const participation = await this.getParticipation(me, conversationId, db);
+    if (participation.otherUserDisabled) throw new Error("RECIPIENT_DISABLED");
+    return participation;
   }
 
   async findOrCreate(
@@ -47,9 +68,11 @@ export class ConversationsService {
 
     const recipient = await prisma.users.findUnique({
       where: { id: recipientId },
-      select: { id: true },
+      select: { id: true, disabled_at: true },
     });
-    if (!recipient) throw new Error("RECIPIENT_NOT_FOUND");
+    if (!recipient || recipient.disabled_at) {
+      throw new Error("RECIPIENT_NOT_FOUND");
+    }
 
     const [low, high] =
       me < recipientId ? [me, recipientId] : [recipientId, me];

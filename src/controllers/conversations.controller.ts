@@ -63,6 +63,10 @@ const CHAT_ERRORS: Record<string, [number, string]> = {
     "Un mesaj vocal nu poate conține text sau imagini.",
   ],
   MESSAGE_NOT_EDITABLE: [400, "Mesajele vocale nu pot fi editate."],
+  RECIPIENT_DISABLED: [
+    403,
+    "Acest cont nu mai este disponibil. Nu mai poți trimite mesaje.",
+  ],
 };
 
 const sendChatError = (res: Response, error: unknown, context: string) => {

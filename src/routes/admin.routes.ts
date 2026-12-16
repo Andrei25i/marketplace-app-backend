@@ -8,6 +8,7 @@ import {
 import { validate } from "../middlewares/validate.middleware";
 import {
   createAdminBody,
+  disableUserBody,
   listUsersQuery,
   setRoleBody,
 } from "../schemas/admin.schema";
@@ -36,6 +37,20 @@ router.patch(
   requirePermission("admins:manage"),
   validate({ params: userIdParams, body: setRoleBody }),
   adminController.setRole,
+);
+
+router.patch(
+  "/users/:id/disable",
+  requirePermission("users:disable"),
+  validate({ params: userIdParams, body: disableUserBody }),
+  adminController.disableUser,
+);
+
+router.patch(
+  "/users/:id/enable",
+  requirePermission("users:disable"),
+  validate({ params: userIdParams }),
+  adminController.enableUser,
 );
 
 export default router;

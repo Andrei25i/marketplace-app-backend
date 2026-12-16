@@ -40,13 +40,14 @@ export class UserService {
         last_name: true,
         role: true,
         created_at: true,
+        disabled_at: true,
         rating_stats: { select: ratingStatsSelect },
       },
     });
 
-    if (!user) return null;
+    if (!user || user.disabled_at) return null;
 
-    const { rating_stats, ...profile } = user;
+    const { rating_stats, disabled_at, ...profile } = user;
     return { ...profile, rating: toRatingSummary(rating_stats) };
   }
 
