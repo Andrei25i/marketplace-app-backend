@@ -19,6 +19,9 @@ const PAGE_ERROR = "Parametrul page este invalid.";
 export const listUsersQuery = z.object({
   search: searchTextSchema("Căutarea"),
   role: optionalQuery(z.enum(user_role, { error: ROLE_ERROR })),
+  status: z
+    .enum(["active", "disabled"], { error: "Starea contului este invalidă." })
+    .default("active"),
   page: z.coerce
     .number({ error: PAGE_ERROR })
     .int({ error: PAGE_ERROR })

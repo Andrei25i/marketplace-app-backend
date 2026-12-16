@@ -41,10 +41,13 @@ const searchWhere = (search: string): Prisma.usersWhereInput => ({
 export class AdminService {
   private emailService = new EmailService();
 
-  async listUsers({ search, role, page, limit }: ListUsersQuery) {
+  async listUsers({ search, role, status, page, limit }: ListUsersQuery) {
+    const isDisabledList = status === "disabled";
+
     const where: Prisma.usersWhereInput = {
       ...(search ? searchWhere(search) : {}),
       ...(role ? { role } : {}),
+      disabled_at: isDisabledList ? { not: null } : null,
     };
 
     const total = await prisma.users.count({ where });
@@ -53,7 +56,9 @@ export class AdminService {
 
     const items = await prisma.users.findMany({
       where,
-      orderBy: [{ created_at: "desc" }, { id: "desc" }],
+      orderBy: isDisabledList
+        ? [{ disabled_at: "desc" }, { id: "desc" }]
+        : [{ created_at: "desc" }, { id: "desc" }],
       skip: (currentPage - 1) * limit,
       take: limit,
       select: adminUserSelect,

@@ -2,9 +2,12 @@ import { user_role } from "@prisma/client";
 import { RegisterUserInput } from "./auth.type";
 import { AccountDisableReason } from "../config/moderation.config";
 
+export type AccountStatus = "active" | "disabled";
+
 export interface ListUsersQuery {
   search?: string | undefined;
   role?: user_role | undefined;
+  status: AccountStatus;
   page: number;
   limit: number;
 }
