@@ -46,18 +46,22 @@ export class AuthService {
   async loginUser(email: string, passwordString: string) {
     const user = await prisma.users.findFirst({
       where: { email: email.toLowerCase() },
-      select: { ...privateUserSelect, password_hash: true },
+      select: { ...privateUserSelect, password_hash: true, disabled_at: true },
     });
 
     if (!user) {
       throw new Error("INVALID_CREDENTIALS");
     }
 
-    const { password_hash, ...profile } = user;
+    const { password_hash, disabled_at, ...profile } = user;
     const isMatch = await bcryptjs.compare(passwordString, password_hash);
 
     if (!isMatch) {
       throw new Error("INVALID_CREDENTIALS");
+    }
+
+    if (disabled_at) {
+      throw new Error("ACCOUNT_DISABLED");
     }
 
     return profile;
@@ -101,7 +105,7 @@ export class AuthService {
       where: { email: email.toLowerCase() },
     });
 
-    if (!user) {
+    if (!user || user.disabled_at) {
       return null;
     }
 
@@ -143,11 +147,15 @@ export class AuthService {
 
     const user = await prisma.users.findUnique({
       where: { id: userId },
-      select: { password_changed_at: true },
+      select: { password_changed_at: true, disabled_at: true },
     });
 
     if (!user) {
       throw new Error("USER_NOT_FOUND");
+    }
+
+    if (user.disabled_at) {
+      throw new Error("ACCOUNT_DISABLED");
     }
 
     if (

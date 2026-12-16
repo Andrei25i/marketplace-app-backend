@@ -160,9 +160,15 @@ export class SessionService {
     for (let attempt = 0; attempt < 2; attempt++) {
       const session = await prisma.sessions.findUnique({
         where: { id: sessionId },
+        include: { users: { select: { disabled_at: true } } },
       });
 
       if (!session) return { ok: false };
+
+      if (session.users.disabled_at) {
+        await prisma.sessions.deleteMany({ where: { id: sessionId } });
+        return { ok: false };
+      }
 
       const now = new Date();
 
@@ -238,7 +244,7 @@ export class SessionService {
         user_id: true,
         expires_at: true,
         last_used_at: true,
-        users: { select: { updated_at: true, role: true } },
+        users: { select: { updated_at: true, role: true, disabled_at: true } },
       },
     });
 
@@ -247,7 +253,8 @@ export class SessionService {
     if (
       !session ||
       session.user_id !== payload.userId ||
-      session.expires_at.getTime() <= now
+      session.expires_at.getTime() <= now ||
+      session.users.disabled_at !== null
     ) {
       return null;
     }
