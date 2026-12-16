@@ -21,17 +21,41 @@ export type AdRemovedDetails = {
   note?: string | undefined;
 };
 
+export type AccountDisabledDetails = {
+  reasonLabel: string;
+  note?: string | undefined;
+};
+
+type ReasonCardOptions = {
+  heading?: { label: string; value: string } | undefined;
+  reasonTitle: string;
+  reasonLabel: string;
+  detailsTitle: string;
+  note?: string | undefined;
+};
+
 const frontendUrl = authConfig.frontendOrigins[0] ?? "";
 
 const passwordLink = (token: string) =>
   `${frontendUrl}/reset-password?token=${token}`;
 
-const adDetailsCard = ({ adTitle, reasonLabel, note }: AdRemovedDetails) => {
-  const text = EMAIL_CONTENT.adRemoved;
+const reasonCard = ({
+  heading,
+  reasonTitle,
+  reasonLabel,
+  detailsTitle,
+  note,
+}: ReasonCardOptions) => {
+  const headingHtml = heading
+    ? `<p style="margin: 0 0 6px; font-size: 13px; color: #6c757d;">${heading.label}</p>
+       <p style="margin: 0 0 12px; font-size: 15px; font-weight: 700; color: #343a40;">
+         ${escapeHtml(heading.value)}
+       </p>`
+    : "";
 
   const noteHtml = note
     ? `<p style="margin: 12px 0 0; font-size: 14px; line-height: 1.6; color: #495057;">
-         <strong>${text.detailsLabel}</strong><br />
+         <strong>${detailsTitle}</strong><br />
          ${escapeHtml(note).replace(/\n/g, "<br />")}
        </p>`
     : "";
@@ -41,12 +65,9 @@ const adDetailsCard = ({ adTitle, reasonLabel, note }: AdRemovedDetails) => {
       style="margin: 0 0 16px; background-color: #ffffff; border: 1px solid #dee2e6; border-radius: 8px;">
       <tr>
         <td style="padding: 16px 20px;">
-          <p style="margin: 0 0 6px; font-size: 13px; color: #6c757d;">${text.adLabel}</p>
-          <p style="margin: 0 0 12px; font-size: 15px; font-weight: 700; color: #343a40;">
-            ${escapeHtml(adTitle)}
-          </p>
+          ${headingHtml}
           <p style="margin: 0; font-size: 14px; color: #495057;">
-            <strong>${text.reasonLabel}</strong> ${escapeHtml(reasonLabel)}
+            <strong>${reasonTitle}</strong> ${escapeHtml(reasonLabel)}
           </p>
           ${noteHtml}
         </td>
@@ -101,7 +122,7 @@ export class EmailService {
 
   public async sendAdRemovedEmail(
     user: EmailRecipient,
-    details: AdRemovedDetails,
+    { adTitle, reasonLabel, note }: AdRemovedDetails,
   ): Promise<void> {
     const text = EMAIL_CONTENT.adRemoved;
 
@@ -109,7 +130,13 @@ export class EmailService {
       user,
       text,
       paragraph(text.intro) +
-        adDetailsCard(details) +
+        reasonCard({
+          heading: { label: text.adLabel, value: adTitle },
+          reasonTitle: text.reasonLabel,
+          reasonLabel,
+          detailsTitle: text.detailsLabel,
+          note,
+        }) +
         paragraph(text.outro) +
         button(frontendUrl, text.button),
     );
@@ -128,6 +155,37 @@ export class EmailService {
         button(passwordLink(token), text.button) +
         smallText(text.expiry) +
         footnote(text.note),
+    );
+  }
+
+  public async sendAccountDisabledEmail(
+    user: EmailRecipient,
+    { reasonLabel, note }: AccountDisabledDetails,
+  ): Promise<void> {
+    const text = EMAIL_CONTENT.accountDisabled;
+
+    await this.send(
+      user,
+      text,
+      paragraph(text.intro) +
+        reasonCard({
+          reasonTitle: text.reasonLabel,
+          reasonLabel,
+          detailsTitle: text.detailsLabel,
+          note,
+        }) +
+        paragraph(text.outro) +
+        footnote(text.note, text.noteTitle),
+    );
+  }
+
+  public async sendAccountEnabledEmail(user: EmailRecipient): Promise<void> {
+    const text = EMAIL_CONTENT.accountEnabled;
+
+    await this.send(
+      user,
+      text,
+      paragraph(text.intro) + button(frontendUrl, text.button),
     );
   }
 }

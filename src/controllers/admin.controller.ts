@@ -3,6 +3,7 @@ import { fieldError, getValidated } from "../middlewares/validate.middleware";
 import { AdminService } from "../services/admin.service";
 import type {
   CreateAdminInput,
+  DisableUserInput,
   ListUsersQuery,
   SetRoleInput,
 } from "../types/admin.type";
@@ -16,6 +17,18 @@ const ADMIN_ERRORS: Record<string, [number, object]> = {
   SELF_ROLE: [400, { error: "Nu îți poți schimba propriul rol." }],
   NOT_FOUND: [404, { error: "Utilizatorul nu a fost găsit." }],
   FORBIDDEN: [403, { error: "Acțiune interzisă.", code: "FORBIDDEN" }],
+  SELF_DISABLE: [400, { error: "Nu îți poți dezactiva propriul cont." }],
+  CANNOT_DISABLE_ADMIN: [
+    409,
+    {
+      error:
+        "Un administrator nu poate fi dezactivat. Elimină-i mai întâi rolul de admin.",
+    },
+  ],
+  USER_DISABLED: [
+    409,
+    { error: "Un cont dezactivat nu poate deveni administrator." },
+  ],
 };
 
 const sendAdminError = (res: Response, error: unknown, context: string) => {
@@ -68,6 +81,33 @@ export class AdminController {
       return res.status(200).json(user);
     } catch (error) {
       return sendAdminError(res, error, "Eroare la schimbarea rolului");
+    }
+  };
+
+  disableUser = async (req: Request, res: Response) => {
+    const actorId = req.user?.id;
+    if (!actorId) {
+      return res.status(401).json({ error: "Neautorizat." });
+    }
+
+    const { id } = getValidated<UserIdParams>(req, "params");
+    const body = getValidated<DisableUserInput>(req, "body");
+
+    try {
+      const user = await this.adminService.disableUser(actorId, id, body);
+      return res.status(200).json(user);
+    } catch (error) {
+      return sendAdminError(res, error, "Eroare la dezactivarea contului");
+    }
+  };
+
+  enableUser = async (req: Request, res: Response) => {
+    const { id } = getValidated<UserIdParams>(req, "params");
+
+    try {
+      return res.status(200).json(await this.adminService.enableUser(id));
+    } catch (error) {
+      return sendAdminError(res, error, "Eroare la reactivarea contului");
     }
   };
 }

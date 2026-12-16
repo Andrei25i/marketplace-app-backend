@@ -1,12 +1,19 @@
 import { Prisma, user_role } from "@prisma/client";
 import { EmailService } from "./email.service";
-import { CreateAdminInput, ListUsersQuery } from "../types/admin.type";
+import {
+  CreateAdminInput,
+  DisableUserInput,
+  ListUsersQuery,
+} from "../types/admin.type";
 import prisma from "../prisma";
 import { hashPassword, signPasswordToken } from "./auth.service";
 import crypto from "node:crypto";
 import { capitalizeName } from "../utils/capitalizeName";
 import { authConfig } from "../config/auth.config";
 import { isUniqueViolation } from "../utils/prismaErrors";
+import { ACCOUNT_DISABLE_REASONS } from "../config/moderation.config";
+import { sessionService } from "./session.service";
+import { disconnectUser } from "../realtime/disconnect";
 
 const adminUserSelect = {
   id: true,
@@ -15,8 +22,12 @@ const adminUserSelect = {
   email: true,
   role: true,
   disabled_at: true,
+  disabled_reason: true,
   created_at: true,
 } satisfies Prisma.usersSelect;
+
+const formatDisabledReason = (label: string, note?: string) =>
+  note ? `${label}: ${note}` : label;
 
 const searchWhere = (search: string): Prisma.usersWhereInput => ({
   AND: search.split(/\s+/).map((word) => {
@@ -104,11 +115,80 @@ export class AdminService {
       if (!target) throw new Error("NOT_FOUND");
       if (target.role === role) return target;
 
-      return tx.users.update({
-        where: { id: targetId },
+      const promoting = role === "admin";
+      if (promoting && target.disabled_at) throw new Error("USER_DISABLED");
+
+      const { count } = await tx.users.updateMany({
+        where: { id: targetId, ...(promoting ? { disabled_at: null } : {}) },
         data: { role },
+      });
+      if (count === 0) throw new Error("USER_DISABLED");
+
+      return tx.users.findUniqueOrThrow({
+        where: { id: targetId },
         select: adminUserSelect,
       });
     });
+  }
+
+  async disableUser(
+    actorId: string,
+    targetId: string,
+    { reason, note }: DisableUserInput,
+  ) {
+    if (actorId === targetId) throw new Error("SELF_DISABLE");
+
+    const reasonLabel = ACCOUNT_DISABLE_REASONS[reason];
+
+    const { count } = await prisma.users.updateMany({
+      where: { id: targetId, role: "user", disabled_at: null },
+      data: {
+        disabled_at: new Date(),
+        disabled_by: actorId,
+        disabled_reason: formatDisabledReason(reasonLabel, note),
+      },
+    });
+
+    const user = await prisma.users.findUnique({
+      where: { id: targetId },
+      select: adminUserSelect,
+    });
+
+    if (!user) throw new Error("NOT_FOUND");
+
+    if (count === 0) {
+      if (user.role === "admin") throw new Error("CANNOT_DISABLE_ADMIN");
+      return user;
+    }
+
+    await sessionService.revokeAllForUser(targetId);
+    disconnectUser(targetId);
+
+    void this.emailService.sendAccountDisabledEmail(user, {
+      reasonLabel,
+      note,
+    });
+
+    return user;
+  }
+
+  async enableUser(targetId: string) {
+    const { count } = await prisma.users.updateMany({
+      where: { id: targetId, disabled_at: { not: null } },
+      data: { disabled_at: null, disabled_by: null, disabled_reason: null },
+    });
+
+    const user = await prisma.users.findUnique({
+      where: { id: targetId },
+      select: adminUserSelect,
+    });
+
+    if (!user) throw new Error("NOT_FOUND");
+
+    if (count === 1) {
+      void this.emailService.sendAccountEnabledEmail(user);
+    }
+
+    return user;
   }
 }

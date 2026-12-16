@@ -37,4 +37,25 @@ export const EMAIL_CONTENT = {
       "Linkul expiră în <strong>24 de ore</strong>. Dacă a expirat, folosește opțiunea „Am uitat parola” din pagina de autentificare.",
     note: "Dacă nu te așteptai la acest email, îl poți ignora.",
   },
+
+  accountDisabled: {
+    subject: `Contul tău ${APP_NAME} a fost dezactivat`,
+    title: "Cont dezactivat",
+    intro:
+      "Contul tău a fost dezactivat de un administrator, deoarece nu respectă regulile platformei.",
+    reasonLabel: "Motiv:",
+    detailsLabel: "Detalii:",
+    outro:
+      "Cât timp contul este dezactivat, nu te poți conecta, iar profilul și anunțurile tale nu sunt vizibile pentru ceilalți utilizatori. Datele tale nu au fost șterse.",
+    noteTitle: "Crezi că este o greșeală?",
+    note: "Răspunde la acest email și vom analiza din nou situația contului tău.",
+  },
+
+  accountEnabled: {
+    subject: `Contul tău ${APP_NAME} a fost reactivat`,
+    title: "Cont reactivat",
+    intro:
+      "Contul tău a fost reactivat. Te poți conecta din nou, iar profilul și anunțurile tale sunt din nou vizibile.",
+    button: `Mergi la ${APP_NAME}`,
+  },
 } as const;

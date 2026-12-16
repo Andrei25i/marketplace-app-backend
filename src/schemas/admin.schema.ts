@@ -4,9 +4,14 @@ import type {
   CreateAdminInput,
   ListUsersQuery,
   SetRoleInput,
+  DisableUserInput,
 } from "../types/admin.type";
 import { registerBody } from "./auth.schema";
 import { limitSchema, optionalQuery, searchTextSchema } from "./common.schema";
+import {
+  ACCOUNT_DISABLE_NOTE_MAX,
+  ACCOUNT_DISABLE_REASON_KEYS,
+} from "../config/moderation.config";
 
 const ROLE_ERROR = "Rolul este invalid.";
 const PAGE_ERROR = "Parametrul page este invalid.";
@@ -30,3 +35,21 @@ export const createAdminBody = registerBody.omit({
 export const setRoleBody = z.object({
   role: z.enum(user_role, { error: ROLE_ERROR }),
 }) satisfies z.ZodType<SetRoleInput>;
+
+export const disableUserBody = z
+  .object({
+    reason: z.enum(ACCOUNT_DISABLE_REASON_KEYS, {
+      error: "Motivul ales este invalid.",
+    }),
+    note: z
+      .string({ error: "Comentariul este invalid." })
+      .trim()
+      .max(ACCOUNT_DISABLE_NOTE_MAX, {
+        error: `Comentariul poate avea maxim ${ACCOUNT_DISABLE_NOTE_MAX} de caractere.`,
+      })
+      .optional(),
+  })
+  .refine((body) => body.reason !== "other" || !!body.note, {
+    path: ["note"],
+    error: "Descrie motivul dezactivării.",
+  }) satisfies z.ZodType<DisableUserInput>;

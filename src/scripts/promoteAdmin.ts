@@ -17,7 +17,7 @@ const main = async () => {
 
   const user = await prisma.users.findUnique({
     where: { email },
-    select: { id: true, role: true },
+    select: { id: true, role: true, disabled_at: true },
   });
 
   if (!user) {
@@ -40,6 +40,14 @@ const main = async () => {
       process.exitCode = 1;
       return;
     }
+  }
+
+  if (!demote && user.disabled_at) {
+    console.error(
+      `${email} este dezactivat. Reactivează contul înainte de a-l promova.`,
+    );
+    process.exitCode = 1;
+    return;
   }
 
   await prisma.users.update({ where: { id: user.id }, data: { role } });
