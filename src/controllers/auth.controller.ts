@@ -26,8 +26,7 @@ const clientInfo = (req: Request) => ({
 });
 
 const ACCOUNT_DISABLED_BODY = {
-  error:
-    "Contul tău a fost dezactivat de un administrator. Verifică emailul pentru detalii.",
+  error: "Contul tău a fost dezactivat. Verifică emailul pentru detalii.",
   code: "ACCOUNT_DISABLED",
 };
 

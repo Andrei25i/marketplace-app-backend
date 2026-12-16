@@ -42,7 +42,7 @@ export const EMAIL_CONTENT = {
     subject: `Contul tău ${APP_NAME} a fost dezactivat`,
     title: "Cont dezactivat",
     intro:
-      "Contul tău a fost dezactivat de un administrator, deoarece nu respectă regulile platformei.",
+      "Contul tău a fost dezactivat deoarece nu respectă regulile platformei.",
     reasonLabel: "Motiv:",
     detailsLabel: "Detalii:",
     outro:
