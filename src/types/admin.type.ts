@@ -1,4 +1,4 @@
-import { user_role } from "@prisma/client";
+import { admin_action_type, user_role } from "@prisma/client";
 import { RegisterUserInput } from "./auth.type";
 import { AccountDisableReason } from "../config/moderation.config";
 
@@ -21,4 +21,12 @@ export interface SetRoleInput {
 export interface DisableUserInput {
   reason: AccountDisableReason;
   note?: string | undefined;
+}
+
+export interface ListActionsQuery {
+  search?: string | undefined;
+  action?: admin_action_type | undefined;
+  targetUserId?: string | undefined;
+  page: number;
+  limit: number;
 }

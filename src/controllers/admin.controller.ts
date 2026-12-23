@@ -8,6 +8,8 @@ import type {
   SetRoleInput,
 } from "../types/admin.type";
 import type { UserIdParams } from "../types/user.type";
+import { AdminActionsService } from "../services/adminActions.service";
+import type { ListActionsQuery } from "../types/admin.type";
 
 const ADMIN_ERRORS: Record<string, [number, object]> = {
   EMAIL_EXISTS: [
@@ -46,6 +48,7 @@ const sendAdminError = (res: Response, error: unknown, context: string) => {
 
 export class AdminController {
   private adminService = new AdminService();
+  private adminActionsService = new AdminActionsService();
 
   listUsers = async (req: Request, res: Response) => {
     const query = getValidated<ListUsersQuery>(req, "query");
@@ -58,10 +61,16 @@ export class AdminController {
   };
 
   createAdmin = async (req: Request, res: Response) => {
+    const actorId = req.user?.id;
+    if (!actorId) {
+      return res.status(401).json({ error: "Neautorizat." });
+    }
+
     const body = getValidated<CreateAdminInput>(req, "body");
 
     try {
-      return res.status(201).json(await this.adminService.createAdmin(body));
+      const user = await this.adminService.createAdmin(actorId, body);
+      return res.status(201).json(user);
     } catch (error) {
       return sendAdminError(res, error, "Eroare la crearea administratorului");
     }
@@ -102,12 +111,30 @@ export class AdminController {
   };
 
   enableUser = async (req: Request, res: Response) => {
+    const actorId = req.user?.id;
+    if (!actorId) {
+      return res.status(401).json({ error: "Neautorizat." });
+    }
+
     const { id } = getValidated<UserIdParams>(req, "params");
 
     try {
-      return res.status(200).json(await this.adminService.enableUser(id));
+      const user = await this.adminService.enableUser(actorId, id);
+      return res.status(200).json(user);
     } catch (error) {
       return sendAdminError(res, error, "Eroare la reactivarea contului");
+    }
+  };
+
+  listActions = async (req: Request, res: Response) => {
+    const query = getValidated<ListActionsQuery>(req, "query");
+
+    try {
+      return res
+        .status(200)
+        .json(await this.adminActionsService.listActions(query));
+    } catch (error) {
+      return sendAdminError(res, error, "Eroare la listarea acțiunilor");
     }
   };
 }

@@ -15,6 +15,7 @@ import { can } from "../config/permissions";
 import { EmailService } from "./email.service";
 import { AD_REMOVAL_REASONS } from "../config/moderation.config";
 import { activeOwnerWhere, publicAdWhere } from "./ads.visibility";
+import { logAdminAction } from "./adminActions.service";
 
 const getPublicIds = (images: unknown): string[] =>
   Array.isArray(images)
@@ -174,24 +175,37 @@ export class AdsService {
       throw new Error("FORBIDDEN");
     }
 
-    const { reason, note } = removal;
+    if (isOwner) {
+      await prisma.ads.delete({ where: { id: adId } });
+    } else {
+      const { reason, note } = removal;
+      if (!reason) {
+        throw new Error("REASON_REQUIRED");
+      }
 
-    if (!isOwner && !reason) {
-      throw new Error("REASON_REQUIRED");
-    }
+      const reasonLabel = AD_REMOVAL_REASONS[reason];
 
-    await prisma.ads.delete({ where: { id: adId } });
+      await prisma.$transaction(async (tx) => {
+        await tx.ads.delete({ where: { id: adId } });
+        await logAdminAction(tx, {
+          action: "ad_delete",
+          actorId: actor.id,
+          targetUserId: ad.user_id,
+          adId,
+          adTitle: ad.title,
+          reason: reasonLabel,
+          note,
+        });
+      });
 
-    const publicIds = getPublicIds(ad.images);
-    await this.mediaService.deleteByPublicIds(publicIds);
-
-    if (!isOwner && reason) {
       void this.emailService.sendAdRemovedEmail(ad.users, {
         adTitle: ad.title,
-        reasonLabel: AD_REMOVAL_REASONS[reason],
+        reasonLabel,
         note,
       });
     }
+
+    await this.mediaService.deleteByPublicIds(getPublicIds(ad.images));
   }
 
   async updateAd(adId: string, loggedUserId: string, data: UpdateAdDTO) {
