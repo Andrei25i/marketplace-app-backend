@@ -78,6 +78,8 @@ model users {
   reviews_written           reviews[]                   @relation("ReviewsWritten")
   reviews_received          reviews[]                   @relation("ReviewsReceived")
   rating_stats              seller_rating_stats?
+  admin_actions_done        admin_actions[]             @relation("AdminActionsActor")
+  admin_actions_received    admin_actions[]             @relation("AdminActionsTarget")
 }
 
 model sessions {
@@ -224,4 +226,35 @@ model seller_rating_stats {
   count_5      Int     @default(0)
 
   users users @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_rating_stats_user")
+}
+
+enum admin_action_type {
+  ad_delete
+  user_disable
+  user_enable
+  role_grant
+  role_revoke
+  admin_create
+}
+
+model admin_actions {
+  id                String            @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  action            admin_action_type
+  actor_id          String?           @db.Uuid
+  actor_name        String            @db.VarChar(101)
+  target_user_id    String?           @db.Uuid
+  target_user_name  String?           @db.VarChar(101)
+  target_user_email String?           @db.VarChar(100)
+  ad_id             String?           @db.Uuid
+  ad_title          String?           @db.VarChar(255)
+  reason            String?           @db.VarChar(255)
+  note              String?           @db.VarChar(500)
+  created_at        DateTime          @default(now()) @db.Timestamptz(3)
+
+  actor       users? @relation("AdminActionsActor", fields: [actor_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_admin_action_actor")
+  target_user users? @relation("AdminActionsTarget", fields: [target_user_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_admin_action_target")
+
+  @@index([created_at(sort: Desc), id(sort: Desc)])
+  @@index([actor_id, created_at(sort: Desc)])
+  @@index([target_user_id, created_at(sort: Desc)])
 }
