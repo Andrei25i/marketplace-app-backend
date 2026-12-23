@@ -3,6 +3,7 @@ import type { AuthUser } from "../types/express";
 
 export const PERMISSIONS = [
   "admins:manage",
+  "admin_actions:read",
   "ads:delete_any",
   "users:disable",
 ] as const;

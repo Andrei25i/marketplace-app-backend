@@ -14,6 +14,7 @@ import { isUniqueViolation } from "../utils/prismaErrors";
 import { ACCOUNT_DISABLE_REASONS } from "../config/moderation.config";
 import { sessionService } from "./session.service";
 import { disconnectUser } from "../realtime/disconnect";
+import { logAdminAction } from "./adminActions.service";
 
 const adminUserSelect = {
   id: true,
@@ -67,23 +68,33 @@ export class AdminService {
     return { items, total, page: currentPage, totalPages };
   }
 
-  async createAdmin(input: CreateAdminInput) {
+  async createAdmin(actorId: string, input: CreateAdminInput) {
     const passwordHash = await hashPassword(
       crypto.randomBytes(32).toString("hex"),
     );
 
     try {
-      const user = await prisma.users.create({
-        data: {
-          first_name: capitalizeName(input.first_name),
-          last_name: capitalizeName(input.last_name),
-          email: input.email,
-          phone_number: input.phone_number,
-          city: input.city,
-          password_hash: passwordHash,
-          role: "admin",
-        },
-        select: adminUserSelect,
+      const user = await prisma.$transaction(async (tx) => {
+        const created = await tx.users.create({
+          data: {
+            first_name: capitalizeName(input.first_name),
+            last_name: capitalizeName(input.last_name),
+            email: input.email,
+            phone_number: input.phone_number,
+            city: input.city,
+            password_hash: passwordHash,
+            role: "admin",
+          },
+          select: adminUserSelect,
+        });
+
+        await logAdminAction(tx, {
+          action: "admin_create",
+          actorId,
+          targetUserId: created.id,
+        });
+
+        return created;
       });
 
       void this.emailService.sendAdminInviteEmail(
@@ -129,6 +140,12 @@ export class AdminService {
       });
       if (count === 0) throw new Error("USER_DISABLED");
 
+      await logAdminAction(tx, {
+        action: promoting ? "role_grant" : "role_revoke",
+        actorId,
+        targetUserId: targetId,
+      });
+
       return tx.users.findUniqueOrThrow({
         where: { id: targetId },
         select: adminUserSelect,
@@ -145,13 +162,27 @@ export class AdminService {
 
     const reasonLabel = ACCOUNT_DISABLE_REASONS[reason];
 
-    const { count } = await prisma.users.updateMany({
-      where: { id: targetId, role: "user", disabled_at: null },
-      data: {
-        disabled_at: new Date(),
-        disabled_by: actorId,
-        disabled_reason: formatDisabledReason(reasonLabel, note),
-      },
+    const changed = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.users.updateMany({
+        where: { id: targetId, role: "user", disabled_at: null },
+        data: {
+          disabled_at: new Date(),
+          disabled_by: actorId,
+          disabled_reason: formatDisabledReason(reasonLabel, note),
+        },
+      });
+
+      if (count === 1) {
+        await logAdminAction(tx, {
+          action: "user_disable",
+          actorId,
+          targetUserId: targetId,
+          reason: reasonLabel,
+          note,
+        });
+      }
+
+      return count === 1;
     });
 
     const user = await prisma.users.findUnique({
@@ -161,7 +192,7 @@ export class AdminService {
 
     if (!user) throw new Error("NOT_FOUND");
 
-    if (count === 0) {
+    if (!changed) {
       if (user.role === "admin") throw new Error("CANNOT_DISABLE_ADMIN");
       return user;
     }
@@ -177,10 +208,22 @@ export class AdminService {
     return user;
   }
 
-  async enableUser(targetId: string) {
-    const { count } = await prisma.users.updateMany({
-      where: { id: targetId, disabled_at: { not: null } },
-      data: { disabled_at: null, disabled_by: null, disabled_reason: null },
+  async enableUser(actorId: string, targetId: string) {
+    const changed = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.users.updateMany({
+        where: { id: targetId, disabled_at: { not: null } },
+        data: { disabled_at: null, disabled_by: null, disabled_reason: null },
+      });
+
+      if (count === 1) {
+        await logAdminAction(tx, {
+          action: "user_enable",
+          actorId,
+          targetUserId: targetId,
+        });
+      }
+
+      return count === 1;
     });
 
     const user = await prisma.users.findUnique({
@@ -190,7 +233,7 @@ export class AdminService {
 
     if (!user) throw new Error("NOT_FOUND");
 
-    if (count === 1) {
+    if (changed) {
       void this.emailService.sendAccountEnabledEmail(user);
     }
 
