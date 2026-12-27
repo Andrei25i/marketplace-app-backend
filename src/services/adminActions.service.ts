@@ -104,7 +104,16 @@ export class AdminActionsService {
       ...(targetUserId ? { target_user_id: targetUserId } : {}),
     };
 
-    const total = await prisma.admin_actions.count({ where });
+    const [total, targetUser] = await Promise.all([
+      prisma.admin_actions.count({ where }),
+      targetUserId
+        ? prisma.users.findUnique({
+            where: { id: targetUserId },
+            select: { id: true, first_name: true, last_name: true },
+          })
+        : null,
+    ]);
+
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const currentPage = Math.min(page, totalPages);
 
@@ -121,6 +130,9 @@ export class AdminActionsService {
       total,
       page: currentPage,
       totalPages,
+      target_user: targetUser
+        ? { id: targetUser.id, name: fullName(targetUser) }
+        : null,
     };
   }
 }
