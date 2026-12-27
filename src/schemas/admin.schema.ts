@@ -46,7 +46,7 @@ export const listActionsQuery = z.object({
   ),
   targetUserId: optionalQuery(uuid("Utilizatorul este invalid.")),
   page: pageSchema,
-  limit: limitSchema(20, 50),
+  limit: limitSchema(10, 50),
 }) satisfies z.ZodType<ListActionsQuery>;
 
 export const createAdminBody = registerBody.omit({
