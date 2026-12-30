@@ -5,6 +5,7 @@ export const PERMISSIONS = [
   "admins:manage",
   "admin_actions:read",
   "ads:delete_any",
+  "stats:read",
   "users:disable",
 ] as const;
 

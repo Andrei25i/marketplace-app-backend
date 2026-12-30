@@ -61,4 +61,6 @@ router.get(
   adminController.listActions,
 );
 
+router.get("/stats", requirePermission("stats:read"), adminController.getStats);
+
 export default router;
