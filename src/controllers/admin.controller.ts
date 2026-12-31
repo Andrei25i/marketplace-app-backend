@@ -10,6 +10,7 @@ import type {
 import type { UserIdParams } from "../types/user.type";
 import { AdminActionsService } from "../services/adminActions.service";
 import type { ListActionsQuery } from "../types/admin.type";
+import { AdminStatsService } from "../services/adminStats.service";
 
 const ADMIN_ERRORS: Record<string, [number, object]> = {
   EMAIL_EXISTS: [
@@ -49,6 +50,7 @@ const sendAdminError = (res: Response, error: unknown, context: string) => {
 export class AdminController {
   private adminService = new AdminService();
   private adminActionsService = new AdminActionsService();
+  private adminStatsService = new AdminStatsService();
 
   listUsers = async (req: Request, res: Response) => {
     const query = getValidated<ListUsersQuery>(req, "query");
@@ -135,6 +137,14 @@ export class AdminController {
         .json(await this.adminActionsService.listActions(query));
     } catch (error) {
       return sendAdminError(res, error, "Eroare la listarea acțiunilor");
+    }
+  };
+
+  getStats = async (_req: Request, res: Response) => {
+    try {
+      return res.status(200).json(await this.adminStatsService.getStats());
+    } catch (error) {
+      return sendAdminError(res, error, "Eroare la încărcarea statisticilor");
     }
   };
 }
